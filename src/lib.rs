@@ -61,14 +61,24 @@ pub fn smashline_uninstall() {
 
 pub fn install_hook() {
     println!("[smashline_memes2] Hooking memes");
-    crate::snake_landmine::install_hook();
+    //crate::snake_landmine::install_hook();
 }
 pub fn install() {
     println!("[smashline_memes2] Loading memes");
-    crate::snake_landmine::install();
+    //crate::snake_landmine::install();
+    crate::rosa_starbits::install();
 }
 pub fn uninstall() {
     println!("Uninstalling...");
+}
+
+extern "C" fn mods_mounted(_ev: arcropolis_api::Event) {
+    println!("[smashline_memes2::main] Mods Mounted...");
+    
+    crate::rosa_starbits::install_hook();
+    for _ in 0..2 {
+        println!("");
+    }
 }
 
 #[skyline::main(name = "smashline2_memes")]
@@ -85,4 +95,17 @@ pub fn main() {
 	return;
 
     install();
+
+    
+    unsafe {
+        imgui_api::imgui_setup_context(hud::setup_imgui_context);
+        
+        extern "C" {
+            fn arcrop_register_event_callback(
+                ty: arcropolis_api::Event,
+                callback: arcropolis_api::EventCallbackFn,
+            );
+        }
+        arcrop_register_event_callback(arcropolis_api::Event::ModFilesystemMounted, mods_mounted);
+    }
 }

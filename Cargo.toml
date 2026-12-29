@@ -22,6 +22,7 @@ smash_rs = { git = "https://github.com/WuBoytH/smash-rs", package = "smash" }
 sharpsmashlinesuite = { path = "../../SharpSmashlineSuite"}
 
 param_config = { path = "../../paramconfig"}
+imgui-api = { git = "https://github.com/Coolsonickirby/imgui-api" }
 
 [profile.dev]
 panic = "abort"
