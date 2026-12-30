@@ -1,11 +1,11 @@
 use sharpsmashlinesuite::imports::imports_agent::*;
 use super::*;
 use imgui_api::bindings::*;
-
+/*
 extern "C" {
     #[link_name = "_ZN3app6camera13get_camera_rangeEv"]
     fn get_camera_range() -> Vector4f; //Vector4f?
-}
+} */
 
 extern "C" {
     #[link_name = "\u{1}_ZN2nn3hid13GetMouseStateEPNS0_10MouseStateE"]
@@ -35,20 +35,24 @@ impl Rect {
     fn up(&mut self) -> f32 {self.vec[2]}
     fn down(&mut self) -> f32 {self.vec[3]}
 } */
+pub unsafe fn screen_pos_to_world_position(screen_x: f32, screen_y: f32) -> Vector2f {
+    //let mouse = MouseState::get_current_state();
+    let disp_size = Vector2f{x: SOURCE_DISP_WIDTH, y: SOURCE_DISP_HEIGHT}; //(*igGetIO()).DisplaySize;
+    let mouse_x_percent = (screen_x as f32) / disp_size.x;
+    let mouse_y_percent = (screen_y as f32) / disp_size.y;
+
+    let mut cam_zone = smash_rs::app::camera::get_camera_range();//Vector4f{x:0.0,y:200.0,z:200.0,w:0.0};//get_camera_range();
+    let cam_width = (cam_zone.right - cam_zone.left);
+    let cam_to_world_x = (cam_width * mouse_x_percent) + cam_zone.left;
+    let cam_height = (cam_zone.top - cam_zone.bottom);
+    let cam_to_world_y = (cam_height * mouse_y_percent) + cam_zone.bottom;
+
+    //println!("{mouse_x_percent} * {cam_width} = {cam_to_world_x} ; {mouse_y_percent} * {cam_height} = {cam_to_world_y}");
+    return  Vector2f { x: cam_to_world_x, y: cam_to_world_y };
+}
 pub unsafe fn mouse_to_world_position() -> Vector2f {
     let mouse = MouseState::get_current_state();
-    let disp_size = (*igGetIO()).DisplaySize;
-    let mouse_x_percent = (mouse.x as f32) / disp_size.x;
-    let mouse_y_percent = (mouse.y as f32) / disp_size.y;
-
-    let mut cam_zone = get_camera_range();
-    let cam_width = (cam_zone.x - cam_zone.y);
-    let cam_to_world_x = (cam_width * mouse_x_percent) + cam_zone.x;
-    let cam_height = (cam_zone.z - cam_zone.w);
-    let cam_to_world_y = (cam_height * mouse_y_percent) + cam_zone.w;
-
-    println!("{mouse_x_percent} * {cam_width} = {cam_to_world_x} ; {mouse_y_percent} * {cam_height} = {cam_to_world_y}");
-    return  Vector2f { x: cam_to_world_x, y: cam_to_world_y };
+    return screen_pos_to_world_position(mouse.x as f32,mouse.y as f32);
 }
 
 pub enum MouseButton {
@@ -87,6 +91,11 @@ impl MouseState {
 
 pub static mut IS_ENTERING_GAME: bool = false;
 pub static mut CURRENT_GAME_STATE: GameState = GameState::WAITING_FOR_GAME_START;
+pub static mut ROSETTA_ENTRY: i32 = -1;
+pub static mut ROSETTA_ID: u32 = 0x50000000;
+pub static mut ROSETTA_CHECKED: bool = false;
+pub const USE_CUSTOM_CURSOR: bool = false;
+
 #[derive(PartialEq, Clone, Debug)]
 enum GameState {
     WAITING_FOR_GAME_START = 0,
@@ -100,6 +109,8 @@ pub unsafe fn update_show_mouse() {
     //imgui_api::imgui_smash_show_mouse(IS_IN_GAME);
     println!("Show mouse: {}",IS_ENTERING_GAME);
     if !IS_ENTERING_GAME {
+        ROSETTA_CHECKED = false;
+        ROSETTA_ID = *BATTLE_OBJECT_ID_INVALID as u32;
         CURRENT_GAME_STATE = GameState::WAITING_FOR_GAME_START;
     }
     else {
@@ -113,8 +124,42 @@ unsafe fn once_per_frame(ctx: &mut skyline::hooks::InlineCtx) {
 }
 
 unsafe fn once_per_frame_inner() {
-    return;
-    if !is_in_game() {return;}
+    //Find Rosa
+    if !ROSETTA_CHECKED {
+        println!("Finding Rosa...");
+        ROSETTA_CHECKED = true;
+        for entry_id in 0..FighterManager::entry_count(singletons::FighterManager() as _) as u32 {
+            let id = get_active_battle_object_id_from_entry_id(entry_id).unwrap_or(*BATTLE_OBJECT_ID_INVALID as u32);
+            if id == *BATTLE_OBJECT_ID_INVALID as u32 {continue;}
+    
+            let object = get_battle_object_from_id(id);
+            if object.is_null() { continue; }
+            let object = unsafe { &mut *object };
+            let module_accessor = sv_battle_object::module_accessor(id);
+    
+            let fighter_kind = utility::get_kind(&mut *module_accessor);
+            if fighter_kind == *FIGHTER_KIND_ROSETTA {
+                println!("Found her!");
+                super::CURSOR_X = SOURCE_DISP_WIDTH / 2.0;
+                super::CURSOR_Y = SOURCE_DISP_HEIGHT / 2.0;
+                ROSETTA_ENTRY = entry_id as i32;
+                ROSETTA_ID = id;
+                WorkModule::on_flag(module_accessor,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLAG_MOUSE_CONTROLS);
+                break;
+            }
+        }
+    }
+
+    //Make sure a rosa exists
+    if ROSETTA_ENTRY == -1 {return;}
+    let rosa_id = get_active_battle_object_id_from_entry_id(ROSETTA_ENTRY as u32).unwrap_or(*BATTLE_OBJECT_ID_INVALID as u32);
+    if rosa_id == *BATTLE_OBJECT_ID_INVALID as u32 {return;}
+    let rosa_object = get_battle_object_from_id(rosa_id);
+    if rosa_object.is_null() { println!("Rosa object is null"); return; }
+    let rosa_object = unsafe { &mut *rosa_object };
+    if !sv_battle_object::is_active(rosa_id) {println!("Rosa boma is inactive"); return;}
+    let rosa_module_accessor = sv_battle_object::module_accessor(rosa_id);
+
     let mouse = MouseState::get_current_state();
     if mouse.button_clicked(MouseButton::Left) && !super::MOUSE_CLICK {
         super::MOUSE_CLICK = true;
@@ -123,27 +168,47 @@ unsafe fn once_per_frame_inner() {
     else {
         super::MOUSE_CLICK = false;
     }
+    WorkModule::set_flag(rosa_module_accessor,MOUSE_CLICK,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLAG_MOUSE_CLICK);
 
     //Just so that the dev plugin can be used with this
-    let cursor_pos = mouse_to_world_position();
-    super::CURSOR_X = cursor_pos.x;
-    super::CURSOR_Y = cursor_pos.y;
-    for entry_id in 0..FighterManager::entry_count(singletons::FighterManager() as _) as u32 {
-        let id = get_active_battle_object_id_from_entry_id(entry_id).unwrap_or(*BATTLE_OBJECT_ID_INVALID as u32);
-        if id == *BATTLE_OBJECT_ID_INVALID as u32 {continue;}
+    //let cursor_pos = mouse_to_world_position();
+    
+    let delta_x = mouse.delta_x as f32;
+    let delta_y = mouse.delta_y as f32;
+    let min_delta = 0.2;
+    let is_mouse_moving = delta_x.abs() >= min_delta || delta_y.abs() >= min_delta;
+    //if !is_mouse_moving { return;}
+    let mut new_cursor_x = 0.0;
+    let mut new_cursor_y = 0.0;
+    let mut lerp_amount = 0.0;
 
-        let object = get_battle_object_from_id(id);
-        if object.is_null() { continue; }
-        let object = unsafe { &mut *object };
-        let module_accessor = sv_battle_object::module_accessor(id);
-
-        let fighter_kind = utility::get_kind(&mut *module_accessor);
-        if fighter_kind == *FIGHTER_KIND_ROSETTA {
-            WorkModule::set_float(module_accessor,CURSOR_X,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_X);
-            WorkModule::set_float(module_accessor,CURSOR_Y,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_Y);
-            WorkModule::set_flag(module_accessor,MOUSE_CLICK,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLAG_MOUSE_CLICK);
-        }
+    if !USE_CUSTOM_CURSOR {
+        //Use mouse.x/mouse.y
+        new_cursor_x = mouse.x as f32;
+        new_cursor_y = mouse.y as f32;
+        lerp_amount = 1.0;
     }
+    else {
+        //Create a custom mouse pos using delta
+        let cursor_speed = 2.0;
+        new_cursor_x = (super::CURSOR_X + (delta_x*cursor_speed)).clamp(0.0, SOURCE_DISP_WIDTH);
+        new_cursor_y = (super::CURSOR_Y - (delta_y*cursor_speed)).clamp(0.0, SOURCE_DISP_HEIGHT);
+
+        lerp_amount = if is_mouse_moving {1.0} else {1.0};
+
+    }
+
+    //IDEALLY WE ALSO LERP
+    new_cursor_x = new_cursor_x.clamp(0.0, SOURCE_DISP_WIDTH);
+
+    super::CURSOR_X = lerp(super::CURSOR_X,new_cursor_x,lerp_amount);
+    super::CURSOR_Y = lerp(super::CURSOR_Y,new_cursor_y,lerp_amount);
+
+    let world_cursor_pos = screen_pos_to_world_position(CURSOR_X,CURSOR_Y);
+    //let world_cursor_pos = Vector2f{x:super::CURSOR_X,y:super::CURSOR_X};
+
+    WorkModule::set_float(rosa_module_accessor,world_cursor_pos.x,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_X);
+    WorkModule::set_float(rosa_module_accessor,world_cursor_pos.y,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_Y);
 }
 
 #[skyline::hook(offset = 0x1b7b814+0x0, inline)]
@@ -190,6 +255,7 @@ pub unsafe fn update_game_state(state: &GameState) {
                 let object = get_battle_object_from_id(id);
                 if object.is_null() { return; }
             }
+            println!("Begin game");
             CURRENT_GAME_STATE = GameState::GAME_IN_PROGRESS;
         },
         GameState::GAME_IN_PROGRESS => {
@@ -197,7 +263,7 @@ pub unsafe fn update_game_state(state: &GameState) {
                 CURRENT_GAME_STATE = GameState::WAITING_FOR_GAME_START;
             }
             else {
-                //once_per_frame_inner();
+                once_per_frame_inner();
             }
         },
     };
@@ -229,7 +295,10 @@ pub fn get_fixed_height(pos: f32, cur_disp_height: f32) -> f32 {
 
 unsafe extern "C" fn draw() {
     if is_in_game() {
-        imgui_api::imgui_smash_show_mouse(true);
+        if ROSETTA_ENTRY == -1 {return;}
+        if !USE_CUSTOM_CURSOR {imgui_api::imgui_smash_show_mouse(true);}
+        
+        return;
         let disp_size = (*igGetIO()).DisplaySize;
         
         let window_width = get_fixed_width(500.0, disp_size.x);
@@ -247,18 +316,23 @@ unsafe extern "C" fn draw() {
             igEnd();
             return;
         }
-        igText(SAMPLE_TEXT.as_ptr() as _);
+        let mut style = igGetStyle();
+        igStyleColorsDark(style);
+        (*style).FontScaleMain = 1.5;
     
         igEnd();
+    }
+    else {
+        imgui_api::imgui_smash_show_mouse(false);
     }
 
 }
 
-pub unsafe extern "C" fn setup_imgui_context(imgui_ctx: *mut u64){
-    igSetCurrentContext(imgui_ctx as _);
-}
 
 pub fn install_hook() {
+    unsafe {
+        imgui_api::imgui_smash_add_on_draw_frame(draw as _);
+    }
     skyline::install_hooks!(
         //once_per_frame,
         match_load,
@@ -266,10 +340,6 @@ pub fn install_hook() {
         game_end,
         game_exit,
     );
-    unsafe {
-        imgui_api::imgui_setup_context(setup_imgui_context);
-        imgui_api::imgui_smash_add_on_draw_frame(draw as _);
-    }
     std::thread::spawn(|| {
         std::thread::sleep(std::time::Duration::from_secs(2));
         
@@ -277,5 +347,12 @@ pub fn install_hook() {
             std::thread::sleep(std::time::Duration::from_millis(1000 / 16));
             unsafe { update_game_state(&CURRENT_GAME_STATE); }
         }
-    }); 
+    });
+}
+
+pub fn mods_mounted() {
+    unsafe {
+        igSetCurrentContext(imgui_api::imgui_get_context() as _);
+    }
+    install_hook();
 }

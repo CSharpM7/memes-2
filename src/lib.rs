@@ -63,7 +63,7 @@ pub fn smashline_uninstall() {
 
 pub fn install_hook() {
     println!("[smashline_memes2] Hooking memes");
-    //crate::snake_landmine::install_hook();
+    crate::rosa_starbits::install_hook();
 }
 pub fn install() {
     println!("[smashline_memes2] Loading memes");
@@ -77,7 +77,7 @@ pub fn uninstall() {
 extern "C" fn mods_mounted(_ev: arcropolis_api::Event) {
     println!("[smashline_memes2::main] Mods Mounted...");
     
-    crate::rosa_starbits::install_hook();
+    //crate::rosa_starbits::mods_mounted();
     for _ in 0..2 {
         println!("");
     }
@@ -85,6 +85,10 @@ extern "C" fn mods_mounted(_ev: arcropolis_api::Event) {
 
 #[link(name = "imgui_smash")]
 extern "C" {}
+pub unsafe extern "C" fn setup_imgui_context(imgui_ctx: *mut u64){
+    use imgui_api::bindings::*;
+    igSetCurrentContext(imgui_ctx as _);
+}
 
 #[skyline::main(name = "smashline2_memes")]
 pub fn main() {
@@ -103,6 +107,8 @@ pub fn main() {
 
     
     unsafe {        
+        imgui_api::imgui_setup_context(setup_imgui_context);
+        
         extern "C" {
             fn arcrop_register_event_callback(
                 ty: arcropolis_api::Event,

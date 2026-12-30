@@ -6,10 +6,43 @@ use super::*;
 
 pub const WEAPON_ROSETTA_POINTER_STATUS_KIND_CURSOR: i32 = 1;
 
+unsafe extern "C" fn pointer_eff(fighter: &mut L2CFighterCommon, force_respawn: bool) {
+    let target_x = WorkModule::get_float(fighter.module_accessor,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_X);
+    let target_y = WorkModule::get_float(fighter.module_accessor,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_Y);
+    let target_pos = Vector3f { x: target_x, y: target_y, z: 0.0 };
+
+    let eff_id = WorkModule::get_int64(fighter.module_accessor, FIGHTER_ROSETTA_INSTANCE_WORK_ID_INT_CURSOR_EFF) as u32;
+    let mut eff = Hash40::new("sys_aura_light");
+    if force_respawn {
+        EffectModule::kill(fighter.module_accessor, eff_id, false, false);
+        EffectModule::kill_kind(fighter.module_accessor, eff, false, false);
+        EffectModule::kill_all(fighter.module_accessor, 0, false, false);
+    }
+    if EffectModule::is_exist_effect(fighter.module_accessor, eff_id) {
+        EffectModule::set_pos(fighter.module_accessor, eff_id, &target_pos);
+        return;
+    }
+
+    let new_player_effect = EffectModule::req(
+        fighter.module_accessor,
+        eff,
+        &target_pos,
+        &VECTOR_ZERO,
+        3.0,
+        0,
+        -1,
+        false,
+        0
+    );
+    WorkModule::set_int64(fighter.module_accessor, new_player_effect as u64, FIGHTER_ROSETTA_INSTANCE_WORK_ID_INT_CURSOR_EFF);
+}
 unsafe extern "C" fn try_activate_pointer(fighter: &mut L2CFighterCommon) {
     if StatusModule::status_kind(fighter.module_accessor) == *FIGHTER_STATUS_KIND_SPECIAL_LW {
         return;
     }
+    pointer_eff(fighter,false);
+    return;
+
     if !ArticleModule::is_exist(fighter.module_accessor, *FIGHTER_ROSETTA_GENERATE_ARTICLE_POINTER) {
         ArticleModule::generate_article(fighter.module_accessor, *FIGHTER_ROSETTA_GENERATE_ARTICLE_POINTER, false, -1);
     }
@@ -68,7 +101,10 @@ unsafe extern "C" fn rosetta_frame(fighter: &mut L2CFighterCommon) {
 
 pub extern "C" fn rosetta_frame_wrapper(fighter: &mut smash::lua2cpp::L2CFighterCommon) {
     unsafe {
-		rosetta_frame(fighter);
+        if WorkModule::is_flag(fighter.module_accessor, FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLAG_MOUSE_CONTROLS) {
+            println!("OH MY GOD");
+            rosetta_frame(fighter);
+        }
     }
 }
 
