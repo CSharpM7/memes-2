@@ -4,7 +4,8 @@
 #![allow(
     non_snake_case,
     unused,
-    static_mut_refs
+    static_mut_refs,
+    warnings,
 )]
 #![deny(
     deprecated
@@ -30,7 +31,7 @@ use smashline::*;
 //mod ike_air;
 //mod nana_rocket;
 //mod ledge_special;
-mod snake_landmine;
+//mod snake_landmine;
 //mod temp;
 //mod koopa_shield;
 //mod metroid_crawl;
@@ -45,7 +46,8 @@ mod snake_landmine;
 //mod buddy_fly;
 //mod accessories;
 //mod ness_grapple;
-mod blockclone;
+//mod blockclone;
+mod rosa_starbits;
 
 mod imports;
 use crate::imports::imports_agent::*;
@@ -81,6 +83,9 @@ extern "C" fn mods_mounted(_ev: arcropolis_api::Event) {
     }
 }
 
+#[link(name = "imgui_smash")]
+extern "C" {}
+
 #[skyline::main(name = "smashline2_memes")]
 pub fn main() {
     #[cfg(feature = "dev")]
@@ -97,9 +102,7 @@ pub fn main() {
     install();
 
     
-    unsafe {
-        imgui_api::imgui_setup_context(hud::setup_imgui_context);
-        
+    unsafe {        
         extern "C" {
             fn arcrop_register_event_callback(
                 ty: arcropolis_api::Event,

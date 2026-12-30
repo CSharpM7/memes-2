@@ -1,11 +1,13 @@
+use sharpsmashlinesuite::consts::VECTOR_ZERO;
+
 use crate::imports::imports_status::*;
 use crate::imports::imports_acmd::*;
+use super::*;
 
 pub const WEAPON_ROSETTA_POINTER_STATUS_KIND_CURSOR: i32 = 1;
 
 unsafe extern "C" fn try_activate_pointer(fighter: &mut L2CFighterCommon) {
     if StatusModule::status_kind(fighter.module_accessor) == *FIGHTER_STATUS_KIND_SPECIAL_LW {
-        
         return;
     }
     if !ArticleModule::is_exist(fighter.module_accessor, *FIGHTER_ROSETTA_GENERATE_ARTICLE_POINTER) {
@@ -13,13 +15,15 @@ unsafe extern "C" fn try_activate_pointer(fighter: &mut L2CFighterCommon) {
     }
     //Needs another pointer for down special?
     let pointer_article = ArticleModule::get_article(fighter.module_accessor, *FIGHTER_ROSETTA_GENERATE_ARTICLE_POINTER);
-    if StatusModule::status_kind(pointer_article) == *WEAPON_ROSETTA_POINTER_STATUS_KIND_CAPTURE {
-        StatusModule::change_status_force(pointer_article, WEAPON_ROSETTA_POINTER_STATUS_KIND_CURSOR, false);
+    let pointer_id = smash::app::lua_bind::Article::get_battle_object_id(pointer_article) as u32;
+    let pointer_boma = sv_battle_object::module_accessor(pointer_id);
+    if StatusModule::status_kind(pointer_boma) == *WEAPON_ROSETTA_POINTER_STATUS_KIND_CAPTURE {
+        StatusModule::change_status_force(pointer_boma, WEAPON_ROSETTA_POINTER_STATUS_KIND_CURSOR, false);
     }
     let target_x = WorkModule::get_float(fighter.module_accessor,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_X);
     let target_y = WorkModule::get_float(fighter.module_accessor,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_Y);
     let target_pos = Vector3f { x: target_x, y: target_y, z: 0.0 };
-    PostureModule::set_pos(pointer_article,&target_pos);
+    PostureModule::set_pos(pointer_boma,&target_pos);
 }
 
 unsafe extern "C" fn try_fire_starbit(fighter: &mut L2CFighterCommon) {
@@ -37,12 +41,12 @@ unsafe extern "C" fn try_fire_starbit(fighter: &mut L2CFighterCommon) {
     //ArticleModule::generate_article(tico, *WEAPON_ROSETTA_TICO_GENERATE_ARTICLE_STARPIECE, false, -1);
     //let custom_starbit_article = ArticleModule::get_article(tico, *WEAPON_ROSETTA_TICO_GENERATE_ARTICLE_STARPIECE);
     let target_pos = Vector3f { x: target_x, y: target_y, z: 0.0 };
-    PostureModule::set_pos(custom_starbit_article,&target_pos);
+    //PostureModule::set_pos(custom_starbit_article,&target_pos);
     
     EffectModule::req(
         fighter.module_accessor,
         Hash40::new("rosetta_strapiece_break"),
-        target_pos,
+        &target_pos,
         &VECTOR_ZERO,
         1.0,
         0,
@@ -84,7 +88,7 @@ unsafe extern "C" fn pointer_cursor_pre(weapon: &mut L2CWeaponCommon) -> L2CValu
     0.into()
 }
 unsafe extern "C" fn pointer_cursor_main(weapon: &mut L2CWeaponCommon) -> L2CValue {
-    MotionModule::change_motion(fighter.module_accessor, Hash40::new("capture_3"), 0.0, 1.0, false, 0.0, false, false); //?
+    MotionModule::change_motion(weapon.module_accessor, Hash40::new("capture_3"), 0.0, 1.0, false, 0.0, false, false); //?
     weapon.fastshift(L2CValue::Ptr(pointer_cursor_main_loop as *const () as _))
 }
 
@@ -94,7 +98,7 @@ unsafe extern "C" fn pointer_cursor_main_loop(weapon: &mut L2CWeaponCommon) -> L
 
 pub fn install() {   
     Agent::new("rosetta")
-        .on_line(Init, *FIGHTER_STATUS_KIND_SPECIAL_LW, rosetta_special_lw_init);
+        .status(Init, *FIGHTER_STATUS_KIND_SPECIAL_LW, rosetta_special_lw_init)
         .on_line(Main, rosetta_frame_wrapper)
     .install();
 

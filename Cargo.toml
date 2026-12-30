@@ -20,8 +20,9 @@ smash_singletons = { git = "https://github.com/WuBoytH/smash_singletons.git" }
 smash_rs = { git = "https://github.com/WuBoytH/smash-rs", package = "smash" }
 
 sharpsmashlinesuite = { path = "../../SharpSmashlineSuite"}
-
 param_config = { path = "../../paramconfig"}
+
+arcropolis-api = { git = "https://github.com/Raytwo/arcropolis_api" }
 imgui-api = { git = "https://github.com/Coolsonickirby/imgui-api" }
 
 [profile.dev]
