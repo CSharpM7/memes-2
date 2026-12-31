@@ -1,3 +1,5 @@
+use smash::lib::lua_const::*;
+
 pub mod gui;
 mod rosetta;
 
@@ -11,11 +13,30 @@ pub const FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_Y: i32 = 0x4E;
 pub const FIGHTER_ROSETTA_INSTANCE_WORK_ID_INT_CURSOR_EFF: i32 = 0x100000BF;
 pub const FIGHTER_ROSETTA_INSTANCE_WORK_ID_INT_STARBIT_COOLDOWN: i32 = 0x100000C0;
 
+pub static mut GENERATE_ARTICLE_CURSOR: i32 = 0x0;
+pub static mut WEAPON_KIND_CURSOR: i32 = 0x0;
+pub static mut GENERATE_ARTICLE_CURSOR_BIT: i32 = 0x0;
+pub static mut WEAPON_KIND_CURSOR_BIT: i32 = 0x0;
+
 pub fn install() {
     rosetta::install();
 }
 
 pub fn install_hook() {
+    unsafe {
+        let cursor = smashline::clone_weapon(
+            "rosetta", "cursor", *WEAPON_KIND_PEACH_KINOPIO,true
+        );
+        GENERATE_ARTICLE_CURSOR = cursor.generate_id;
+        WEAPON_KIND_CURSOR = cursor.weapon_id;
+
+        let cursor_bit = smashline::clone_weapon(
+            "rosetta", "cursorbit", *WEAPON_KIND_SAMUS_BOMB,true
+        );
+        GENERATE_ARTICLE_CURSOR_BIT = cursor_bit.generate_id;
+        WEAPON_KIND_CURSOR_BIT = cursor_bit.weapon_id;
+        smashline::update_weapon_count(*FIGHTER_KIND_ROSETTA, WEAPON_KIND_CURSOR_BIT, 10);
+    }
     gui::install_hook();
 }
 pub fn mods_mounted() {

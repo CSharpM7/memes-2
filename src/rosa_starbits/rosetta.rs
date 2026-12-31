@@ -4,7 +4,10 @@ use crate::imports::imports_status::*;
 use crate::imports::imports_acmd::*;
 use super::*;
 
-pub const WEAPON_ROSETTA_POINTER_STATUS_KIND_CURSOR: i32 = 1;
+pub const WEAPON_ROSETTA_CURSOR_STATUS_KIND_MAIN: i32 = 0;
+pub const WEAPON_ROSETTA_CURSORBIT_STATUS_KIND_MAIN: i32 = 0;
+pub const WEAPON_ROSETTA_CURSORBIT_STATUS_KIND_BURST: i32 = 1;
+pub const STARBIT_COOLDOWN: i32 = 30;
 
 unsafe extern "C" fn pointer_eff(fighter: &mut L2CFighterCommon, force_respawn: bool) {
     let target_x = WorkModule::get_float(fighter.module_accessor,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_X);
@@ -38,55 +41,48 @@ unsafe extern "C" fn pointer_eff(fighter: &mut L2CFighterCommon, force_respawn: 
 }
 unsafe extern "C" fn try_activate_pointer(fighter: &mut L2CFighterCommon) {
     if StatusModule::status_kind(fighter.module_accessor) == *FIGHTER_STATUS_KIND_SPECIAL_LW {
+        if ArticleModule::is_exist(fighter.module_accessor, GENERATE_ARTICLE_CURSOR) {
+            ArticleModule::remove_exist(fighter.module_accessor, GENERATE_ARTICLE_CURSOR, ArticleOperationTarget(*ARTICLE_OPE_TARGET_ALL));
+        }
         return;
     }
-    pointer_eff(fighter,false);
-    return;
+    //pointer_eff(fighter,false);
+    //return;
 
-    if !ArticleModule::is_exist(fighter.module_accessor, *FIGHTER_ROSETTA_GENERATE_ARTICLE_POINTER) {
-        ArticleModule::generate_article(fighter.module_accessor, *FIGHTER_ROSETTA_GENERATE_ARTICLE_POINTER, false, -1);
+    if !ArticleModule::is_exist(fighter.module_accessor, GENERATE_ARTICLE_CURSOR) {
+        ArticleModule::generate_article(fighter.module_accessor, GENERATE_ARTICLE_CURSOR, false, -1);
     }
-    //Needs another pointer for down special?
-    let pointer_article = ArticleModule::get_article(fighter.module_accessor, *FIGHTER_ROSETTA_GENERATE_ARTICLE_POINTER);
-    let pointer_id = smash::app::lua_bind::Article::get_battle_object_id(pointer_article) as u32;
-    let pointer_boma = sv_battle_object::module_accessor(pointer_id);
-    if StatusModule::status_kind(pointer_boma) == *WEAPON_ROSETTA_POINTER_STATUS_KIND_CAPTURE {
-        StatusModule::change_status_force(pointer_boma, WEAPON_ROSETTA_POINTER_STATUS_KIND_CURSOR, false);
-    }
-    let target_x = WorkModule::get_float(fighter.module_accessor,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_X);
-    let target_y = WorkModule::get_float(fighter.module_accessor,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_Y);
-    let target_pos = Vector3f { x: target_x, y: target_y, z: 0.0 };
-    PostureModule::set_pos(pointer_boma,&target_pos);
 }
 
 unsafe extern "C" fn try_fire_starbit(fighter: &mut L2CFighterCommon) {
     if !ArticleModule::is_exist(fighter.module_accessor, *FIGHTER_ROSETTA_GENERATE_ARTICLE_TICO) {return;}
 
+    if WorkModule::get_int(fighter.module_accessor, FIGHTER_ROSETTA_INSTANCE_WORK_ID_INT_STARBIT_COOLDOWN) > 0 {return;}
+
     if !WorkModule::is_flag(fighter.module_accessor,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLAG_MOUSE_CLICK) {return;}
     WorkModule::off_flag(fighter.module_accessor,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLAG_MOUSE_CLICK);
+    WorkModule::set_int(fighter.module_accessor, STARBIT_COOLDOWN, FIGHTER_ROSETTA_INSTANCE_WORK_ID_INT_STARBIT_COOLDOWN);
 
     let target_x = WorkModule::get_float(fighter.module_accessor,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_X);
     let target_y = WorkModule::get_float(fighter.module_accessor,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_Y);
-
-    let tico = ArticleModule::get_article(fighter.module_accessor, *FIGHTER_ROSETTA_GENERATE_ARTICLE_TICO);
-    if ArticleModule::is_exist(fighter.module_accessor, *WEAPON_ROSETTA_TICO_GENERATE_ARTICLE_STARPIECE) {return;}
-
-    //ArticleModule::generate_article(tico, *WEAPON_ROSETTA_TICO_GENERATE_ARTICLE_STARPIECE, false, -1);
-    //let custom_starbit_article = ArticleModule::get_article(tico, *WEAPON_ROSETTA_TICO_GENERATE_ARTICLE_STARPIECE);
     let target_pos = Vector3f { x: target_x, y: target_y, z: 0.0 };
+
+    SoundModule::play_se_no3d(fighter.module_accessor, Hash40::new("se_common_kick_hit_l"), false, false);
+    /*
+    let tico = ArticleModule::get_article(fighter.module_accessor, *FIGHTER_ROSETTA_GENERATE_ARTICLE_TICO);
+    let tico_id = smash::app::lua_bind::Article::get_battle_object_id(tico) as u32;
+    let tico_boma = sv_battle_object::module_accessor(tico_id);
+    if ArticleModule::is_exist(tico_boma, *WEAPON_ROSETTA_TICO_GENERATE_ARTICLE_STARPIECE) {return;}
+
+
+    ArticleModule::generate_article(tico_boma, *WEAPON_ROSETTA_TICO_GENERATE_ARTICLE_STARPIECE, false, -1);
+    let custom_starbit_article = ArticleModule::get_article(tico_boma, *WEAPON_ROSETTA_TICO_GENERATE_ARTICLE_STARPIECE);
+    let starbit_id = smash::app::lua_bind::Article::get_battle_object_id(custom_starbit_article) as u32;
+    let starbit_boma = sv_battle_object::module_accessor(starbit_id);
+    PostureModule::set_pos(starbit_boma, &target_pos);
     //PostureModule::set_pos(custom_starbit_article,&target_pos);
-    
-    EffectModule::req(
-        fighter.module_accessor,
-        Hash40::new("rosetta_strapiece_break"),
-        &target_pos,
-        &VECTOR_ZERO,
-        1.0,
-        0,
-        -1,
-        false,
-        0
-    );
+     */
+    ArticleModule::generate_article_enable(fighter.module_accessor, GENERATE_ARTICLE_CURSOR_BIT, false, -1);
 }
 
 unsafe extern "C" fn rosetta_special_lw_init(fighter: &mut L2CFighterCommon) -> L2CValue {
@@ -97,18 +93,28 @@ unsafe extern "C" fn rosetta_special_lw_init(fighter: &mut L2CFighterCommon) -> 
 unsafe extern "C" fn rosetta_frame(fighter: &mut L2CFighterCommon) {
     try_activate_pointer(fighter);
     try_fire_starbit(fighter);
+    if WorkModule::get_int(fighter.module_accessor, FIGHTER_ROSETTA_INSTANCE_WORK_ID_INT_STARBIT_COOLDOWN) > 0 {
+        WorkModule::dec_int(fighter.module_accessor, FIGHTER_ROSETTA_INSTANCE_WORK_ID_INT_STARBIT_COOLDOWN);
+    }
 }
 
 pub extern "C" fn rosetta_frame_wrapper(fighter: &mut smash::lua2cpp::L2CFighterCommon) {
     unsafe {
         if WorkModule::is_flag(fighter.module_accessor, FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLAG_MOUSE_CONTROLS) {
-            println!("OH MY GOD");
             rosetta_frame(fighter);
         }
     }
 }
 
-unsafe extern "C" fn pointer_cursor_pre(weapon: &mut L2CWeaponCommon) -> L2CValue {
+unsafe extern "C" fn cursor_common(weapon: &mut L2CWeaponCommon) {
+    let owner = get_owner_boma(weapon);
+    let target_x = WorkModule::get_float(owner,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_X);
+    let target_y = WorkModule::get_float(owner,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_Y);
+    let target_pos = Vector3f { x: target_x, y: target_y, z: 0.0 };
+    PostureModule::set_pos(weapon.module_accessor,&target_pos);
+}
+
+unsafe extern "C" fn cursor_pre(weapon: &mut L2CWeaponCommon) -> L2CValue {
     StatusModule::init_settings(
         weapon.module_accessor,
         SituationKind(*SITUATION_KIND_NONE),
@@ -123,13 +129,114 @@ unsafe extern "C" fn pointer_cursor_pre(weapon: &mut L2CWeaponCommon) -> L2CValu
     );
     0.into()
 }
-unsafe extern "C" fn pointer_cursor_main(weapon: &mut L2CWeaponCommon) -> L2CValue {
-    MotionModule::change_motion(weapon.module_accessor, Hash40::new("capture_3"), 0.0, 1.0, false, 0.0, false, false); //?
-    weapon.fastshift(L2CValue::Ptr(pointer_cursor_main_loop as *const () as _))
+unsafe extern "C" fn cursor_main(weapon: &mut L2CWeaponCommon) -> L2CValue {
+    LinkModule::remove_model_constraint(weapon.module_accessor, false);
+    LinkModule::set_attribute(weapon.module_accessor, *WEAPON_LINK_NO_CONSTRAINT, LinkAttribute{_address: *LINK_ATTRIBUTE_REFERENCE_PARENT_POS as u8}, false);
+    MotionModule::change_motion(weapon.module_accessor, Hash40::new("capture_1"), 0.0, 1.0, false, 0.0, false, false); //?
+    weapon.fastshift(L2CValue::Ptr(cursor_main_loop as *const () as _))
 }
 
-unsafe extern "C" fn pointer_cursor_main_loop(weapon: &mut L2CWeaponCommon) -> L2CValue {
+unsafe extern "C" fn cursor_main_loop(weapon: &mut L2CWeaponCommon) -> L2CValue {
+    cursor_common(weapon);
+    if MotionModule::is_end(weapon.module_accessor) {
+        MotionModule::change_motion(weapon.module_accessor, Hash40::new("capture_1"), 0.0, 1.0, false, 0.0, false, false); 
+    }
     0.into()
+}
+unsafe extern "C" fn effect_capture1(agent: &mut L2CAgentBase) {
+    if macros::is_excute(agent) {
+        macros::EFFECT_FOLLOW(agent, Hash40::new("rosetta_stracapture_line"), Hash40::new("special_lw_hit_turn_front_frame"), 0, 0, 0, 0, 0, 0, 1, true);
+        EffectModule::enable_sync_init_pos_last(agent.module_accessor);
+    }
+}
+
+unsafe extern "C" fn cursorbit_pre(weapon: &mut L2CWeaponCommon) -> L2CValue {
+    StatusModule::init_settings(
+        weapon.module_accessor,
+        SituationKind(*SITUATION_KIND_NONE),
+        *WEAPON_KINETIC_TYPE_NONE,
+        *GROUND_CORRECT_KIND_NONE as u32,
+        GroundCliffCheckKind(0),
+        false,
+        0,
+        0,
+        0,
+        0
+    );
+    0.into()
+}
+unsafe extern "C" fn cursorbit_init(weapon: &mut L2CWeaponCommon) -> L2CValue {
+    LinkModule::remove_model_constraint(weapon.module_accessor, false);
+    cursor_common(weapon);
+    0.into()
+}
+unsafe extern "C" fn cursorbit_main(weapon: &mut L2CWeaponCommon) -> L2CValue {
+    MotionModule::change_motion(weapon.module_accessor, Hash40::new("fly"), 0.0, 1.0, false, 0.0, false, false); //?
+    weapon.fastshift(L2CValue::Ptr(cursorbit_main_loop as *const () as _))
+}
+
+unsafe extern "C" fn cursorbit_main_loop(weapon: &mut L2CWeaponCommon) -> L2CValue {
+    if MotionModule::is_end(weapon.module_accessor) 
+    || AttackModule::is_infliction(weapon.module_accessor, *COLLISION_KIND_MASK_REFLECTOR) {
+        //weapon.change_status(WEAPON_ROSETTA_CURSORBIT_STATUS_KIND_BURST.into(),false.into());
+    }
+
+    0.into()
+}
+
+unsafe extern "C" fn cursorbit_burst_main(weapon: &mut L2CWeaponCommon) -> L2CValue {
+    MotionModule::change_motion(weapon.module_accessor, Hash40::new("burst"), 0.0, 1.0, false, 0.0, false, false);
+    weapon.fastshift(L2CValue::Ptr(cursorbit_burst_main_loop as *const () as _))
+}
+unsafe extern "C" fn cursorbit_burst_main_loop(weapon: &mut L2CWeaponCommon) -> L2CValue {
+
+    0.into()
+}
+unsafe extern "C" fn cursorbit_end(weapon: &mut L2CWeaponCommon) -> L2CValue {
+    let eff_pos = *PostureModule::pos(weapon.module_accessor);
+    EffectModule::req(weapon.module_accessor, Hash40::new("rosetta_strapiece_break"), 
+    &Vector3f{x: eff_pos.x, y: eff_pos.y+0.0, z: eff_pos.z}, &Vector3f{x: 0.0, y: 0.0, z: 0.0}, 
+    1.0, 0,-1,false,0) as u32;
+    
+    0.into()
+}
+
+
+
+unsafe extern "C" fn game_fly(agent: &mut L2CAgentBase) {
+    if macros::is_excute(agent) {
+        macros::ATTACK(agent, 0, 0, Hash40::new("top"), 3.0, 60, 50, 0, 30, 2.3, 0.0, 0.0, 0.0, Some(0.0), Some(0.0), Some(0.0), 0.5, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_F, false, -1.5, 0.0, 0, true, false, false, false, false, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_magic"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_MAGIC, *ATTACK_REGION_OBJECT);
+    }
+}
+unsafe extern "C" fn effect_fly(agent: &mut L2CAgentBase) {
+    if macros::is_excute(agent) {
+        macros::EFFECT_FOLLOW(agent, Hash40::new("rosetta_strapiece_line"), Hash40::new("top"), 0, 0, 0, 0, 0, 0, 1.3, true);
+    }
+}
+unsafe extern "C" fn sound_fly(agent: &mut L2CAgentBase) {
+    if macros::is_excute(agent) {
+        macros::PLAY_SE(agent, Hash40::new("se_rosetta_final02"));
+    }
+}
+unsafe extern "C" fn game_burst(agent: &mut L2CAgentBase) {
+    if macros::is_excute(agent) {
+        ControlModule::set_rumble(agent.module_accessor, Hash40::new("rbkind_erase"), 0, false, *BATTLE_OBJECT_ID_INVALID as u32);
+    }
+    wait(agent.lua_state_agent, 1.0);
+    if macros::is_excute(agent) {
+        ControlModule::set_rumble(agent.module_accessor, Hash40::new("rbkind_explosion"), 0, false, *BATTLE_OBJECT_ID_INVALID as u32);
+        notify_event_msc_cmd!(agent, Hash40::new_raw(0x199c462b5d));
+    }
+}
+unsafe extern "C" fn effect_burst(agent: &mut L2CAgentBase) {
+    if macros::is_excute(agent) {
+        macros::EFFECT(agent, Hash40::new("rosetta_strapiece_break"), Hash40::new("top"), 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, true);
+    }
+}
+unsafe extern "C" fn sound_burst(agent: &mut L2CAgentBase) {
+    if macros::is_excute(agent) {
+        macros::PLAY_SE(agent, Hash40::new("se_rosetta_special_s01"));
+    }
 }
 
 pub fn install() {   
@@ -138,9 +245,25 @@ pub fn install() {
         .on_line(Main, rosetta_frame_wrapper)
     .install();
 
-    Agent::new("rosetta_pointer")
-        .status(Pre, WEAPON_ROSETTA_POINTER_STATUS_KIND_CURSOR, pointer_cursor_pre)
-        .status(Main, WEAPON_ROSETTA_POINTER_STATUS_KIND_CURSOR, pointer_cursor_main)
-        .status(End, WEAPON_ROSETTA_POINTER_STATUS_KIND_CURSOR, empty_status)
+    Agent::new("rosetta_cursor")
+        .acmd("effect_capture1", effect_capture1, Priority::Default)
+        .status(Pre, WEAPON_ROSETTA_CURSOR_STATUS_KIND_MAIN, cursor_pre)
+        .status(Main, WEAPON_ROSETTA_CURSOR_STATUS_KIND_MAIN, cursor_main)
+        .status(End, WEAPON_ROSETTA_CURSOR_STATUS_KIND_MAIN, empty_status)
+    .install();
+    Agent::new("rosetta_cursorbit")
+        .acmd("game_fly", game_fly, Priority::Default)
+        .acmd("effect_fly", effect_fly, Priority::Default)
+        .acmd("sound_fly", sound_fly, Priority::Default)
+        .acmd("game_burst", game_burst, Priority::Default)
+        .acmd("effect_burst", effect_burst, Priority::Default)
+        .acmd("sound_burst", sound_burst, Priority::Default)
+        .status(Pre, WEAPON_ROSETTA_CURSORBIT_STATUS_KIND_MAIN, cursorbit_pre)
+        .status(Init, WEAPON_ROSETTA_CURSORBIT_STATUS_KIND_MAIN, cursorbit_init)
+        .status(Main, WEAPON_ROSETTA_CURSORBIT_STATUS_KIND_MAIN, cursorbit_main)
+        .status(End, WEAPON_ROSETTA_CURSORBIT_STATUS_KIND_MAIN, cursorbit_end)
+        .status(Pre, WEAPON_ROSETTA_CURSORBIT_STATUS_KIND_BURST, cursorbit_pre)
+        .status(Main, WEAPON_ROSETTA_CURSORBIT_STATUS_KIND_BURST, cursorbit_burst_main)
+        .status(End, WEAPON_ROSETTA_CURSORBIT_STATUS_KIND_BURST, empty_status)
     .install();
 }

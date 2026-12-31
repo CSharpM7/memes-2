@@ -1,4 +1,5 @@
 use sharpsmashlinesuite::imports::imports_agent::*;
+use smash_rs::phx::Vec2;
 use super::*;
 use imgui_api::bindings::*;
 /*
@@ -37,15 +38,16 @@ impl Rect {
 } */
 pub unsafe fn screen_pos_to_world_position(screen_x: f32, screen_y: f32) -> Vector2f {
     //let mouse = MouseState::get_current_state();
-    let disp_size = Vector2f{x: SOURCE_DISP_WIDTH, y: SOURCE_DISP_HEIGHT}; //(*igGetIO()).DisplaySize;
+    let disp_size = get_display_size(); //(*igGetIO()).DisplaySize;
     let mouse_x_percent = (screen_x as f32) / disp_size.x;
     let mouse_y_percent = (screen_y as f32) / disp_size.y;
 
     let mut cam_zone = smash_rs::app::camera::get_camera_range();//Vector4f{x:0.0,y:200.0,z:200.0,w:0.0};//get_camera_range();
-    let cam_width = (cam_zone.right - cam_zone.left);
+    let cam_width = (cam_zone.right - cam_zone.left).abs();
     let cam_to_world_x = (cam_width * mouse_x_percent) + cam_zone.left;
-    let cam_height = (cam_zone.top - cam_zone.bottom);
-    let cam_to_world_y = (cam_height * mouse_y_percent) + cam_zone.bottom;
+    let cam_height = (cam_zone.top - cam_zone.bottom).abs();
+    let cam_to_world_y = cam_zone.top - (cam_height * mouse_y_percent);
+    //println!("In X: {screen_x} / {} = {mouse_x_percent}",disp_size.x);
 
     //println!("{mouse_x_percent} * {cam_width} = {cam_to_world_x} ; {mouse_y_percent} * {cam_height} = {cam_to_world_y}");
     return  Vector2f { x: cam_to_world_x, y: cam_to_world_y };
@@ -94,7 +96,7 @@ pub static mut CURRENT_GAME_STATE: GameState = GameState::WAITING_FOR_GAME_START
 pub static mut ROSETTA_ENTRY: i32 = -1;
 pub static mut ROSETTA_ID: u32 = 0x50000000;
 pub static mut ROSETTA_CHECKED: bool = false;
-pub const USE_CUSTOM_CURSOR: bool = false;
+pub const USE_CUSTOM_CURSOR: bool = true;
 
 #[derive(PartialEq, Clone, Debug)]
 enum GameState {
@@ -164,18 +166,20 @@ unsafe fn once_per_frame_inner() {
     if mouse.button_clicked(MouseButton::Left) && !super::MOUSE_CLICK {
         super::MOUSE_CLICK = true;
         println!("CLICK!");
+        WorkModule::on_flag(rosa_module_accessor,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLAG_MOUSE_CLICK);
     }
     else {
         super::MOUSE_CLICK = false;
+        WorkModule::off_flag(rosa_module_accessor,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLAG_MOUSE_CLICK);
     }
-    WorkModule::set_flag(rosa_module_accessor,MOUSE_CLICK,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLAG_MOUSE_CLICK);
 
     //Just so that the dev plugin can be used with this
     //let cursor_pos = mouse_to_world_position();
     
+    let disp_size = get_display_size();//(*igGetIO()).DisplaySize;
     let delta_x = mouse.delta_x as f32;
     let delta_y = mouse.delta_y as f32;
-    let min_delta = 0.2;
+    let min_delta = 0.75;
     let is_mouse_moving = delta_x.abs() >= min_delta || delta_y.abs() >= min_delta;
     //if !is_mouse_moving { return;}
     let mut new_cursor_x = 0.0;
@@ -186,21 +190,20 @@ unsafe fn once_per_frame_inner() {
         //Use mouse.x/mouse.y
         new_cursor_x = mouse.x as f32;
         new_cursor_y = mouse.y as f32;
-        lerp_amount = 1.0;
+        lerp_amount = 0.25;
     }
     else {
         //Create a custom mouse pos using delta
-        let cursor_speed = 2.0;
-        new_cursor_x = (super::CURSOR_X + (delta_x*cursor_speed)).clamp(0.0, SOURCE_DISP_WIDTH);
-        new_cursor_y = (super::CURSOR_Y - (delta_y*cursor_speed)).clamp(0.0, SOURCE_DISP_HEIGHT);
+        let cursor_speed = 50.0;
+        new_cursor_x = (super::CURSOR_X + (delta_x*cursor_speed)).clamp(0.0, disp_size.x);
+        new_cursor_y = (super::CURSOR_Y + (delta_y*cursor_speed)).clamp(0.0, disp_size.y);
 
-        lerp_amount = if is_mouse_moving {1.0} else {1.0};
+        lerp_amount = if is_mouse_moving {0.1} else {0.25};
 
     }
 
-    //IDEALLY WE ALSO LERP
-    new_cursor_x = new_cursor_x.clamp(0.0, SOURCE_DISP_WIDTH);
-
+    //IDEALLY WE ALSO LERP, maybe only do it on the model side?
+    //lerp_amount = 1.0;
     super::CURSOR_X = lerp(super::CURSOR_X,new_cursor_x,lerp_amount);
     super::CURSOR_Y = lerp(super::CURSOR_Y,new_cursor_y,lerp_amount);
 
@@ -271,9 +274,14 @@ pub unsafe fn update_game_state(state: &GameState) {
 
 pub static TOOL_TITLE: &str = "Memes\0";
 pub static SAMPLE_TEXT: &str = "Yay a window from another plugin!\0";
-pub const SOURCE_DISP_WIDTH: f32 = 1920.0;
-pub const SOURCE_DISP_HEIGHT: f32 = 1080.0;
+pub const SOURCE_DISP_WIDTH: f32 = 1270.0;//1920.0;
+pub const SOURCE_DISP_HEIGHT: f32 = 720.0;//1080.0;
 
+pub fn get_display_size() -> Vector2f {
+    Vector2f{x: SOURCE_DISP_WIDTH, y: SOURCE_DISP_HEIGHT}
+    //let disp_size = (*igGetIO()).DisplaySize;
+    //return Vector2f{x: disp_size.x, y: disp_size.y};
+}
 pub fn get_fixed_width(pos: f32, cur_disp_width: f32) -> f32 {
     if(cur_disp_width == SOURCE_DISP_WIDTH){
         pos
