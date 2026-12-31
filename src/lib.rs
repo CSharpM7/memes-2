@@ -99,13 +99,6 @@ pub fn main() {
     println!("[smashline_memes2] Devhook Loading memes");
 
     install_hook();
-	
-    #[cfg(feature = "devhook")]
-	return;
-
-    install();
-
-    
     unsafe {        
         imgui_api::imgui_setup_context(setup_imgui_context);
         
@@ -117,4 +110,9 @@ pub fn main() {
         }
         arcrop_register_event_callback(arcropolis_api::Event::ModFilesystemMounted, mods_mounted);
     }
+	
+    #[cfg(feature = "devhook")]
+	return;
+
+    install();
 }

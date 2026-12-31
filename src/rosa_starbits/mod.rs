@@ -8,6 +8,7 @@ pub static mut CURSOR_X: f32 = 0.0;
 pub static mut CURSOR_Y: f32 = 0.0;
 pub const FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLAG_MOUSE_CONTROLS: i32 = 0x200000E5;
 pub const FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLAG_MOUSE_CLICK: i32 = 0x200000E6;
+pub const FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLAG_MOUSE_TRAIL_ENABLE: i32 = 0x200000E7;
 pub const FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_X: i32 = 0x4D;
 pub const FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_Y: i32 = 0x4E;
 pub const FIGHTER_ROSETTA_INSTANCE_WORK_ID_INT_CURSOR_EFF: i32 = 0x100000BF;
@@ -31,7 +32,7 @@ pub fn install_hook() {
         WEAPON_KIND_CURSOR = cursor.weapon_id;
 
         let cursor_bit = smashline::clone_weapon(
-            "rosetta", "cursorbit", *WEAPON_KIND_SAMUS_BOMB,true
+            "rosetta", "cursorbit", *WEAPON_KIND_BUDDY_PAD,false
         );
         GENERATE_ARTICLE_CURSOR_BIT = cursor_bit.generate_id;
         WEAPON_KIND_CURSOR_BIT = cursor_bit.weapon_id;

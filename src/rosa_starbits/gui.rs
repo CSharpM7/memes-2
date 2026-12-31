@@ -181,6 +181,8 @@ unsafe fn once_per_frame_inner() {
     let delta_y = mouse.delta_y as f32;
     let min_delta = 0.75;
     let is_mouse_moving = delta_x.abs() >= min_delta || delta_y.abs() >= min_delta;
+    WorkModule::set_flag(rosa_module_accessor,is_mouse_moving,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLAG_MOUSE_TRAIL_ENABLE);
+
     //if !is_mouse_moving { return;}
     let mut new_cursor_x = 0.0;
     let mut new_cursor_y = 0.0;
@@ -241,10 +243,19 @@ unsafe fn game_exit(game_state: u64, arg: u64) {
 }
 
 
+pub fn offset_to_addr(offset: usize) -> *const () {
+    use skyline::hooks::{getRegionAddress, Region};
+    unsafe { (getRegionAddress(Region::Text) as *const u8).add(offset) as _ }
+}
+
 pub unsafe fn update_game_state(state: &GameState) {
     match state {
         GameState::WAITING_FOR_GAME_START => {
-            
+            if *(offset_to_addr(0x53050f0) as *const u32) == 0x2010000 {
+                if FighterManager::is_ready_go(singletons::FighterManager() as _) {
+                    CURRENT_GAME_STATE = GameState::GAME_STARTED;
+                }
+            }
         },
         GameState::GAME_STARTED =>  {
             if !sv_information::is_ready_go() {
