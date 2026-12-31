@@ -209,11 +209,18 @@ unsafe fn once_per_frame_inner() {
     super::CURSOR_X = lerp(super::CURSOR_X,new_cursor_x,lerp_amount);
     super::CURSOR_Y = lerp(super::CURSOR_Y,new_cursor_y,lerp_amount);
 
+    let disp_size = get_display_size(); //(*igGetIO()).DisplaySize;
+    let mouse_x_percent = (CURSOR_X as f32) / disp_size.x;
+    WorkModule::set_float(rosa_module_accessor,mouse_x_percent,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_SCREEN_X_PERCENT);
     let world_cursor_pos = screen_pos_to_world_position(CURSOR_X,CURSOR_Y);
     //let world_cursor_pos = Vector2f{x:super::CURSOR_X,y:super::CURSOR_X};
 
     WorkModule::set_float(rosa_module_accessor,world_cursor_pos.x,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_X);
     WorkModule::set_float(rosa_module_accessor,world_cursor_pos.y,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_CURSOR_Y);
+    
+    let spawn_pos = screen_pos_to_world_position(disp_size.x*0.5,disp_size.y*0.5);
+    WorkModule::set_float(rosa_module_accessor,spawn_pos.x,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_SCREEN_CENTER_X);
+    WorkModule::set_float(rosa_module_accessor,spawn_pos.y,FIGHTER_ROSETTA_INSTANCE_WORK_ID_FLOAT_SCREEN_CENTER_Y);
 }
 
 #[skyline::hook(offset = 0x1b7b814+0x0, inline)]
@@ -242,6 +249,46 @@ unsafe fn game_exit(game_state: u64, arg: u64) {
     call_original!(game_state, arg);
 }
 
+use skyline::libc::c_char;
+use std::os::raw::c_void;
+#[repr(C)]
+pub struct HashedString {
+    pub length: u32,
+    pub hash: u32,
+    pub string: [u8; 64],
+}
+impl HashedString {
+    pub fn set(&mut self, replacement: &str) {
+        self.length = replacement.len() as u32;
+        self.string[..replacement.len()].copy_from_slice(replacement.as_bytes());
+        self.string[replacement.len()] = b'\0';
+    }
+
+    pub fn as_str(&self) -> &str {
+        let len = self.string.iter().position(|&c| c == 0).unwrap_or(self.string.len());
+        std::str::from_utf8(&self.string[..len]).unwrap_or("")
+    }
+}
+#[skyline::hook(offset = 0x37266d0)]
+unsafe fn scene_transition(
+    list_ptr: *mut c_void,
+    key_struct: *const HashedString,
+    context_struct: *const HashedString,
+    factory: *mut c_void
+) {
+    if !key_struct.is_null() {
+        let str_ptr = (key_struct as *const u8).add(8) as *const c_char;
+        let initial_key = skyline::from_c_str(str_ptr);
+        let str_ptr2 = (context_struct as *const u8).add(8) as *const c_char;
+        let context_key = skyline::from_c_str(str_ptr2);
+        
+        if CURRENT_GAME_STATE == GameState::GAME_IN_PROGRESS {
+            IS_ENTERING_GAME = false;
+            update_show_mouse();
+        }
+    }
+    call_original!(list_ptr, key_struct, context_struct, factory);
+}
 
 pub fn offset_to_addr(offset: usize) -> *const () {
     use skyline::hooks::{getRegionAddress, Region};
@@ -358,6 +405,7 @@ pub fn install_hook() {
         game_over_declare,
         game_end,
         game_exit,
+        scene_transition,
     );
     std::thread::spawn(|| {
         std::thread::sleep(std::time::Duration::from_secs(2));
